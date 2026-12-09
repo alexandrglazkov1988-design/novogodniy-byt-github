@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новогодний быт — игра</title>
+<style>
+  @font-face{
+    font-family:"Pobeda";
+    src:url("pobeda-bold.ttf") format("truetype");
+    font-style:normal;
+    font-weight:700 900;
+    font-display:swap;
+  }
+  :root{
+    --gold:#f5c451; --ink:#fff8e7;
+    --screen-l:17%; --screen-t:19%; --screen-w:56%; --screen-h:60%;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; font-family:"Pobeda","Arial Narrow",Arial,sans-serif; color:var(--ink);
+    background:
+      linear-gradient(rgba(35,21,10,.08), rgba(35,21,10,.22)),
+      url("game_bg.webp") center/cover no-repeat,
+      #b58b5e;
+    background-attachment:scroll, fixed, fixed;
+    overflow:hidden; user-select:none;
+    display:flex; flex-direction:column;
+  }
+
+  /* ---------- снег ---------- */
+  .snow{position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:5}
+  .flake{position:absolute; top:-5vh; color:#fff; opacity:.7; animation:fall linear infinite;
+         text-shadow:0 0 6px rgba(255,255,255,.8)}
+  @keyframes fall{to{transform:translateY(115vh) rotate(360deg)}}
+
+  /* ---------- шапка ---------- */
+  header{position:relative; z-index:60; flex:0 0 auto; display:flex; align-items:center; gap:12px;
+    padding:8px 16px; background:linear-gradient(180deg, rgba(11,39,26,.96), rgba(7,25,17,.92));
+    border-bottom:3px solid var(--gold); flex-wrap:wrap}
+  .logo{font-size:clamp(16px,2.1vw,28px); font-weight:800; letter-spacing:2px; text-transform:uppercase;
+    color:var(--gold); text-shadow:0 2px 0 #7a4b00, 0 0 18px rgba(245,196,81,.5); white-space:nowrap}
+  .logo small{display:block; font-size:10px; letter-spacing:3px; color:#ffe9b8; opacity:.8; font-weight:600}
+
+  .score{display:flex; align-items:center; gap:8px; background:rgba(0,0,0,.5);
+    border:2px solid rgba(245,196,81,.5); border-radius:14px; padding:5px 10px}
+  .score .team{display:flex; align-items:center; gap:6px}
+  .score .name{font-size:12px; font-weight:800; letter-spacing:1px; text-transform:uppercase; opacity:.9}
+  .score .val{min-width:52px; text-align:center; font-size:clamp(22px,2.6vw,34px); font-weight:900;
+    font-variant-numeric:tabular-nums; color:var(--gold); text-shadow:0 0 14px rgba(245,196,81,.6)}
+  button{font-family:inherit; cursor:pointer; border:none; color:var(--ink)}
+  .plus,.minus{width:34px; height:34px; border-radius:10px; font-size:20px; font-weight:900;
+    display:grid; place-items:center; transition:.12s; border:2px solid rgba(255,255,255,.35)}
+  .plus{background:#1f8a4c} .plus:hover{background:#2eb263; transform:translateY(-2px)}
+  .minus{background:#5a2020} .minus:hover{background:#7a2c2c; transform:translateY(-2px)}
+  .plus:active,.minus:active{transform:scale(.92)}
+  .vs{font-size:14px; font-weight:900; opacity:.6; letter-spacing:2px}
+
+  .turn{display:flex; align-items:center; gap:7px; background:rgba(0,0,0,.45);
+    border:2px dashed rgba(255,255,255,.35); border-radius:14px; padding:6px 11px; font-size:13px; font-weight:700}
+  .turn b{font-size:15px; color:var(--gold)}
+  .turn button{background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3);
+    border-radius:8px; padding:5px 10px; font-size:12px; font-weight:700}
+  .turn button:hover{background:rgba(255,255,255,.28)}
+
+  .tools{margin-left:auto; display:flex; gap:7px; align-items:center; flex-wrap:wrap; position:relative}
+  .tool{background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.3); border-radius:10px;
+    padding:7px 10px; font-size:12.5px; font-weight:700}
+  .tool:hover{background:rgba(255,255,255,.18)}
+  .tool select{background:#0d2b1c; color:var(--ink); border:1px solid rgba(255,255,255,.35);
+    border-radius:6px; padding:1px 3px; font-weight:800; margin-left:3px}
+  .tool.end{background:#7a1f1f; border-color:#ff8a8a}
+  .tool.end:hover{background:#a02a2a}
+  .settings{display:flex; gap:7px; align-items:center; flex-wrap:wrap}
+  #gearBtn{display:none}
+
+  /* ---------- игровое поле ---------- */
+  main{position:relative; z-index:10; flex:1 1 auto; min-height:0; overflow:auto;
+    display:flex; flex-direction:column; justify-content:safe center; padding:16px 22px 20px}
+  .board{display:grid; grid-template-columns:repeat(5,1fr); gap:16px; max-width:1560px; width:100%; margin:0 auto}
+
+  .tile-wrap{display:flex; min-width:0; flex-direction:column; align-items:stretch}
+  .tv{position:relative; width:100%; aspect-ratio:3/2; background:none; padding:0; border:none;
+    font-size:clamp(9px,1.45vw,22px); transition:transform .18s, filter .3s; display:block}
+  .tv .frame{position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none;
+    filter:drop-shadow(0 8px 16px rgba(0,0,0,.55)); transition:filter .25s}
+  .tv .screen{position:absolute; left:var(--screen-l); top:var(--screen-t);
+    width:var(--screen-w); height:var(--screen-h); z-index:1; overflow:hidden;
+    display:block; border-radius:17% / 15%; background:#162116; text-align:center}
+  .task-img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center}
+  .tv .screen::after,.stage .screen::after{content:""; position:absolute; inset:0; z-index:1;
+    background:rgba(0,0,0,.035)}
+  .tile-title{min-height:1.7em; margin:3px 4px 0; padding:5px 8px 3px; text-align:center;
+    color:#3e2111; background:rgba(255,239,205,.94); border:2px solid #8e5425;
+    border-radius:9px; box-shadow:0 3px 8px rgba(0,0,0,.28);
+    font-size:clamp(16px,1.45vw,23px); line-height:1.05; letter-spacing:.035em;
+    text-transform:uppercase; overflow-wrap:break-word}
+  .tile-wrap.used .tile-title{opacity:.55; text-decoration:line-through}
+  .tv .num{position:absolute; top:2px; left:6px; z-index:3; font-size:13px; font-weight:900;
+    background:rgba(0,0,0,.6); border:1px solid rgba(255,255,255,.35); border-radius:7px; padding:1px 8px; opacity:.85}
+  .tv:hover:not(.used){transform:translateY(-6px) scale(1.03)}
+  .tv:hover:not(.used) .frame{filter:drop-shadow(0 12px 20px rgba(0,0,0,.6)) drop-shadow(0 0 16px rgba(245,196,81,.75))}
+
+  .tv.used{filter:none; cursor:default}
+  .tv.used .screen{opacity:0}
+  .tv.used .frame{filter:grayscale(.35) brightness(.72) drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+  .tv.used .num{opacity:.4}
+  .tv.used::after{content:"✓"; position:absolute; right:4%; bottom:6%; z-index:3;
+    width:1.7em; height:1.7em; border-radius:50%; display:grid; place-items:center;
+    font-size:1.4em; font-weight:900; color:#1c3b26; background:var(--gold);
+    box-shadow:0 0 12px rgba(245,196,81,.7)}
+
+  .hint{text-align:center; margin-top:14px; font-size:13.5px; opacity:.7; letter-spacing:.4px}
+  kbd{background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.4); border-radius:5px;
+    padding:1px 6px; font-family:inherit; font-size:12px; font-weight:800}
+
+  /* ---------- карточка задания ---------- */
+  .overlay{position:fixed; inset:0; z-index:40; background:rgba(2,12,7,.88); backdrop-filter:blur(3px);
+    display:none; place-items:center; padding:120px 20px 20px}
+  .overlay.on{display:grid; animation:fade .25s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .card{width:min(860px,94vw); border-radius:22px; overflow:hidden; background:#06110a;
+    border:4px solid var(--gold); box-shadow:0 30px 80px rgba(0,0,0,.8), 0 0 60px rgba(245,196,81,.35);
+    display:flex; flex-direction:column; animation:pop .3s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes pop{from{transform:scale(.7); opacity:0}to{transform:scale(1); opacity:1}}
+  .stage{position:relative; aspect-ratio:3/2; background:
+      radial-gradient(circle at 50% 40%, #173a26, #07150d);}
+  .stage .frame{position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none;
+    filter:drop-shadow(0 14px 30px rgba(0,0,0,.7))}
+  .stage .screen{position:absolute; left:var(--screen-l); top:var(--screen-t);
+    width:var(--screen-w); height:var(--screen-h); z-index:1; overflow:hidden;
+    display:block; border-radius:17% / 15%; background:#162116; text-align:center}
+  .stage .task-img{filter:saturate(1.05)}
+  .stage{font-size:clamp(18px,4.6vw,46px)}
+  .task-caption{padding:10px 18px 9px; text-align:center; color:#fff4d8;
+    background:linear-gradient(180deg,#173b28,#0b2418); border-top:2px solid var(--gold);
+    font-size:clamp(24px,3vw,40px); line-height:1.05; letter-spacing:.045em;
+    text-transform:uppercase}
+  .task-caption.women-task{background:linear-gradient(180deg,#bd2722,#851913)}
+
+  .bar{height:14px; background:rgba(0,0,0,.6)}
+  .bar i{display:block; height:100%; background:linear-gradient(90deg,#ffd76e,#ff9f43,#ef5350);
+    width:100%; transition:width 1s linear}
+  .foot{display:flex; justify-content:space-between; align-items:center; gap:10px;
+    padding:11px 14px; background:#06110a; flex-wrap:wrap}
+  .clock{font-size:24px; font-weight:900; color:var(--gold); font-variant-numeric:tabular-nums}
+  .clock.low{color:#ff6b6b; animation:blink .6s steps(2) infinite}
+  @keyframes blink{50%{opacity:.35}}
+  .clock-side{display:flex; flex-direction:column; gap:5px; min-width:138px}
+  .music-row{display:flex; align-items:center; gap:6px; min-width:0; color:#ffe8b0; font-size:13px}
+  .music-name{max-width:155px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.9}
+  .music-btn{flex:0 0 auto; border:1px solid rgba(255,255,255,.35); border-radius:8px;
+    background:rgba(255,255,255,.12); padding:4px 8px; color:#fff8e7; font-size:12px; font-weight:700}
+  .music-btn:hover{background:rgba(255,255,255,.22)}
+  .rating-label{font-size:12px; font-weight:800; opacity:.75; margin-right:3px}
+  .team-btns{display:flex; gap:7px; flex-wrap:wrap; align-items:center}
+  .rating{border-radius:10px; min-width:58px; padding:8px 10px; font-size:16px; font-weight:900;
+    color:#17311e; background:linear-gradient(#ffe49a,#f3bd43); border:2px solid #fff0be;
+    box-shadow:0 3px 0 #9c6911; transition:transform .12s,filter .12s}
+  .rating:hover{filter:brightness(1.1); transform:translateY(-2px)}
+  .rating:active{transform:translateY(1px); box-shadow:0 1px 0 #9c6911}
+  .closeBtn{background:var(--gold); color:#3a2a00; border-radius:10px; padding:9px 18px;
+    font-size:15px; font-weight:900}
+  .closeBtn:hover{filter:brightness(1.12)}
+
+  /* ---------- финал ---------- */
+  .final{position:fixed; inset:0; z-index:70; display:none; place-items:center; text-align:center; overflow:hidden;
+    background:linear-gradient(90deg,rgba(4,16,9,.88) 0%,rgba(4,16,9,.72) 43%,rgba(4,16,9,.56) 100%),
+      url("game_bg.webp") center/cover no-repeat}
+  .final.on{display:grid; animation:fade .4s}
+  .winner-art{display:none; position:absolute; z-index:0; bottom:0; height:min(104vh,1210px);
+    width:auto; max-width:66vw; object-fit:contain; object-position:bottom;
+    filter:drop-shadow(0 10px 24px rgba(0,0,0,.4)); pointer-events:none}
+  .final[data-winner="women"] #winnerWomen,.final[data-winner="men"] #winnerMen{display:block; right:-6vw}
+  .final[data-winner="draw"] #winnerWomen{display:block; left:-4vw; max-width:50vw; opacity:.72}
+  .final[data-winner="draw"] #winnerMen{display:block; right:-4vw; max-width:50vw; opacity:.72}
+  .final-content{position:relative; z-index:1; width:min(760px,54vw); margin:0 auto 0 5vw}
+  .final h1{font-size:clamp(30px,6vw,70px); margin:0 0 6px; color:var(--gold);
+    text-shadow:0 4px 0 #7a4b00, 0 0 40px rgba(245,196,81,.6); letter-spacing:3px}
+  .final .win{font-size:clamp(24px,4.5vw,52px); font-weight:900; margin:14px 0}
+  .final .fs{font-size:clamp(40px,8vw,90px); font-weight:900; color:#fff; font-variant-numeric:tabular-nums}
+  .final .btns{display:flex; gap:14px; justify-content:center; margin-top:26px; flex-wrap:wrap}
+  .final .btns button{border-radius:12px; padding:14px 26px; font-size:17px; font-weight:900}
+  #again{background:var(--gold); color:#3a2a00}
+  @media(max-width:900px) and (min-width:701px){
+    .final-content{width:42vw; margin-left:3vw}
+    .final .btns{gap:8px}
+    .final .btns button{padding:10px 12px; font-size:15px}
+  }
+  @media(max-width:700px){
+    .final{padding:16px; background:linear-gradient(180deg,rgba(4,16,9,.48) 0%,rgba(4,16,9,.78) 56%,rgba(4,16,9,.94) 100%),
+      url("game_bg.webp") center/cover no-repeat}
+    .winner-art{height:67vh; max-width:96vw; opacity:.5}
+    .final[data-winner="draw"] #winnerWomen{left:-8vw; right:auto; max-width:64vw; opacity:.42}
+    .final[data-winner="draw"] #winnerMen{right:-8vw; max-width:64vw; opacity:.42; transform:none}
+    .final-content{align-self:end; width:100%; margin:0 auto 4vh}
+  }
+
+  /* ---------- правила ---------- */
+  .rules{position:fixed; inset:0; z-index:80; display:none; place-items:center; background:rgba(0,0,0,.8); padding:20px}
+  .rules.on{display:grid}
+  .rules .box{max-width:760px; max-height:86vh; overflow:auto; background:#0e2b1d; border:3px solid var(--gold);
+    border-radius:18px; padding:26px 30px; line-height:1.55; font-size:15.5px}
+  .rules h2{margin-top:0; color:var(--gold); letter-spacing:1px}
+  .rules li{margin-bottom:7px}
+  .rules .close{margin-top:16px; background:var(--gold); color:#3a2a00; border-radius:10px;
+    padding:10px 20px; font-weight:900}
+
+  /* ---------- стартовая заставка ---------- */
+  .intro{position:fixed; inset:0; z-index:100; display:grid; place-items:center;
+    background:#351d12; overflow:hidden}
+  .intro.hidden{display:none}
+  .intro-art{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+  .intro-controls{position:absolute; left:0; right:0; bottom:clamp(22px,6vh,60px);
+    display:flex; flex-direction:column; align-items:center; gap:9px}
+  .start-btn{border:3px solid #fff0be; border-radius:16px; padding:14px 32px;
+    color:#fff9e8; font-size:clamp(18px,2.2vw,26px); font-weight:900; letter-spacing:.04em;
+    background:linear-gradient(180deg,#bd2722,#851913);
+    box-shadow:0 6px 0 #55100d,0 12px 30px rgba(0,0,0,.45); text-shadow:0 2px 3px #4b0d0a;
+    transition:transform .15s,filter .15s}
+  .start-btn:hover{transform:translateY(-3px);filter:brightness(1.12)}
+  .start-hint{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    color:#fff4d8;text-shadow:0 2px 5px #36150c}
+
+  canvas#confetti{position:fixed; inset:0; pointer-events:none; z-index:75}
+
+  /* ---------- адаптив ---------- */
+  @media (max-width:1450px){ .board{gap:12px} }
+  @media (max-width:1100px){
+    #gearBtn{display:inline-block}
+    .settings{display:none; position:absolute; right:10px; top:calc(100% + 6px);
+      flex-direction:column; align-items:stretch; gap:8px;
+      background:#0b2116; border:2px solid var(--gold); border-radius:14px; padding:12px;
+      z-index:70; box-shadow:0 14px 40px rgba(0,0,0,.7)}
+    .settings.on{display:flex}
+  }
+  @media (max-width:950px){ .logo small{display:none} }
+  @media (max-width:640px){
+    .board{min-width:760px; gap:10px}
+    .tv{font-size:clamp(12px,3.4vw,20px)}
+    .hint{display:none}
+  }
+
+  /* Команды в нижних углах экрана */
+  .corner-team{position:fixed; z-index:25; bottom:0; display:flex; align-items:flex-end; gap:8px;
+    pointer-events:none; max-width:42vw}
+  .corner-team.men{left:auto; right:0}
+  .corner-team.women{right:auto; left:0}
+  .corner-team img{display:block; width:clamp(76px,12vw,180px); height:clamp(94px,21vh,215px);
+    object-fit:contain; object-position:bottom; filter:drop-shadow(0 4px 9px rgba(0,0,0,.45))}
+  .corner-team .corner-score{align-self:flex-end; margin-bottom:13px; padding:7px 12px;
+    min-width:86px; text-align:center; border-radius:13px; color:#fff8e7;
+    background:rgba(9,38,25,.94); border:2px solid rgba(245,196,81,.9);
+    box-shadow:0 5px 16px rgba(0,0,0,.45)}
+  .corner-team .corner-name{display:block; font-size:11px; font-weight:900; letter-spacing:.08em;
+    text-transform:uppercase; opacity:.85}
+  .corner-team .corner-val{display:block; font-size:clamp(24px,3vw,38px); line-height:1.05;
+    color:var(--gold); font-weight:900; font-variant-numeric:tabular-nums}
+  .corner-team.men .corner-score{order:0}
+  .corner-team.men img{order:1}
+  .corner-team.women .corner-score{order:1}
+  .corner-team.women img{order:0}
+  main{padding-bottom:40px}
+  @media(max-width:640px){
+    .corner-team{gap:4px; max-width:48vw}
+    .corner-team img{width:clamp(62px,19vw,108px);height:clamp(78px,16vh,118px)}
+    .corner-team .corner-score{min-width:60px;padding:5px 8px;margin-bottom:7px}
+    .corner-team .corner-name{font-size:9px}
+    .corner-team .corner-val{font-size:24px}
+  }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+<div class="intro" id="intro" role="dialog" aria-label="Заставка игры">
+  <img class="intro-art" src="game_intro.webp" alt="Новогодний быт">
+  <div class="intro-controls">
+    <button class="start-btn" id="startGame">▶ Начать игру</button>
+    <div class="start-hint">Нажмите, чтобы открыть игровое поле</div>
+  </div>
+</div>
+
+<header>
+  <div class="logo">Новогодний быт<small>мужчины против девушек</small></div>
+
+  <div class="tools">
+    <button class="tool" id="gearBtn">⚙ настройки</button>
+    <div class="settings" id="settings">
+      <label class="tool">таймер, сек
+        <select id="timeSel">
+          <option>15</option><option>20</option><option>25</option><option selected>30</option><option>0</option>
+        </select>
+      </label>
+      <button class="tool" id="soundBtn">🔊 звук: вкл</button>
+      <button class="tool" id="fsBtn">⛶ на весь экран</button>
+      <button class="tool" id="rulesOpen">📖 правила</button>
+    </div>
+    <button class="tool end" id="finishBtn">🏁 завершить</button>
+  </div>
+</header>
+
+<main>
+  <div class="board" id="board"></div>
+  <div class="hint">
+    Клик по телевизору — открыть задание · <kbd>Esc</kbd> — закрыть · <kbd>1</kbd>…<kbd>9</kbd><kbd>0</kbd> — выбрать задание ·
+    выберите оценку исполнения от команды-соперника
+  </div>
+</main>
+
+<div class="corner-team women">
+  <img src="woman.webp" alt="Девушка">
+  <div class="corner-score"><span class="corner-name">Девушки</span><span class="corner-val" id="scoreW">0</span></div>
+</div>
+<div class="corner-team men">
+  <div class="corner-score"><span class="corner-name">Мужчины</span><span class="corner-val" id="scoreM">0</span></div>
+  <img src="man.webp" alt="Мужчина">
+</div>
+
+<!-- задание -->
+<div class="overlay" id="overlay">
+  <div class="card">
+    <div class="stage">
+      <div class="screen">
+        <img class="task-img" id="cardImage" src="task_chop_tree.webp" alt="">
+      </div>
+      <img class="frame" id="cardFrame" src="tv_red_on.webp" alt="">
+    </div>
+    <div class="task-caption" id="cardTitle">Рубить ёлку</div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="foot">
+      <div class="clock-side">
+        <div class="clock" id="clock">00:30</div>
+        <div class="music-row"><button class="music-btn" id="musicToggle" type="button">⏸</button>
+          <span class="music-name" id="musicName">Музыка задания</span>
+        </div>
+      </div>
+      <div>
+        <div class="rating-label" id="ratingLabel">Команда-соперник, выберите оценку</div>
+        <div class="team-btns">
+          <button class="rating" data-points="2">2 балла</button>
+          <button class="rating" data-points="4">4 балла</button>
+          <button class="rating" data-points="6">6 баллов</button>
+          <button class="rating" data-points="8">8 баллов</button>
+          <button class="rating" data-points="10">10 баллов</button>
+          <button class="closeBtn" id="closeCard" title="Закрыть без начисления баллов">Пропустить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<audio id="musicPlayer" preload="none"></audio>
+
+<!-- финал -->
+<div class="final" id="final">
+  <img class="winner-art" id="winnerWomen" src="woman.webp" alt="" aria-hidden="true">
+  <img class="winner-art" id="winnerMen" src="man.webp" alt="" aria-hidden="true">
+  <div class="final-content">
+    <h1>Новогодний быт</h1>
+    <div class="fs"><span id="fm">0</span> : <span id="fw">0</span></div>
+    <div class="win" id="winText">Победа!</div>
+    <div class="btns">
+      <button id="again">🔄 Сыграть ещё раз</button>
+    </div>
+  </div>
+</div>
+
+<!-- правила -->
+<div class="rules" id="rules">
+  <div class="box">
+    <h2>Правила для ведущего</h2>
+    <ol>
+      <li>Разделите гостей на две команды: <b>мужчины</b> и <b>девушки</b>.</li>
+      <li>Цвет телевизора определяет исполнителей: <b>зелёный — мужчины</b>, <b>красный — девушки</b>.</li>
+      <li>Ведущий открывает телевизор — внутри появляется тематическая картинка, название задания расположено под экраном.</li>
+      <li>При открытии задания автоматически включается свой музыкальный трек; его можно поставить на паузу.</li>
+      <li>Указанная команда изображает действие <b>под музыку</b>, синхронно и выразительно.</li>
+      <li>Идёт таймер — задание держится на экране 30 секунд.</li>
+      <li>Оценку выбирает другая команда: мужчины оценивают женское задание, девушки — мужское.</li>
+      <li>Нажмите одну из кнопок <b>2, 4, 6, 8 или 10 баллов</b> — очки автоматически начислятся выполнявшей команде, а телевизор погаснет.</li>
+      <li>После согласованного количества раундов нажмите «Завершить» — объявите команду с большим суммарным счётом.</li>
+    </ol>
+    <b>Клавиши:</b> <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> — открыть задание · в карточке <kbd>2</kbd>, <kbd>4</kbd>, <kbd>6</kbd>, <kbd>8</kbd>, <kbd>0</kbd> — оценить · <kbd>Esc</kbd> — закрыть · <kbd>F</kbd> — полный экран.
+    <br><small>Реквизит не нужен — достаточно имитации действий. Трек повторяется до закрытия карточки.</small>
+    <button class="close" id="rulesClose">Понятно</button>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+/* ============ данные ============ */
+const TASKS = [
+  {title:"Рубить ёлку", image:"task_chop_tree.webp", group:"w", track:"mus/Satisfaction.mp3", trackTitle:"Satisfaction"},
+  {title:"Вешать гирлянду", image:"task_hang_lights.webp", group:"m", track:"mus/За деньги да.mp3", trackTitle:"За деньги да"},
+  {title:"Двигать стол", image:"task_move_table.webp", group:"w", track:"mus/The sound of San Francisco.mp3", trackTitle:"The sound of San Francisco"},
+  {title:"Открывать шампанское", image:"task_open_champagne.webp", group:"m", track:"mus/Могну.mp3", trackTitle:"Могну"},
+  {title:"Лепить снежную бабу", image:"task_build_snowman.webp", group:"w", track:"mus/Barbara Streisand.mp3", trackTitle:"Barbara Streisand"},
+  {title:"Резать салаты", image:"task_cut_salads.webp", group:"m", track:"mus/По барам.m4a", trackTitle:"По барам"},
+  {title:"Наряжать ёлку", image:"task_decorate_tree.webp", group:"w", track:"mus/call on me.mp3", trackTitle:"Call on me"},
+  {title:"Прихорашиваться", image:"task_get_ready.webp", group:"m", track:"mus/Sigma boy.mp3", trackTitle:"Sigma boy"},
+  {title:"Гладить скатерть", image:"task_iron_tablecloth.webp", group:"w", track:"mus/Destination calabria.mp3", trackTitle:"Destination calabria"},
+  {title:"Радоваться подаркам", image:"task_open_gift.webp", group:"m", track:"mus/Sexy & I know it.mp3", trackTitle:"Sexy & I know it"},
+];
+const frameOn  = i => TASKS[i].group==="m" ? "tv_green_on.webp"  : "tv_red_on.webp";
+const frameOff = i => TASKS[i].group==="m" ? "tv_green_off.webp" : "tv_red_off.webp";
+
+const state = {score:{m:0,w:0}, used:new Array(10).fill(false), sound:true, limit:30};
+const intro=document.getElementById('intro');
+function startGame(){
+  intro.classList.add('hidden');
+  document.querySelector('main').scrollTop=0;
+}
+document.getElementById('startGame').onclick=startGame;
+
+/* ============ снег ============ */
+(function(){
+  const box=document.getElementById('snow');
+  const glyphs=["❄","❅","❆","•"];
+  for(let i=0;i<45;i++){
+    const f=document.createElement('span');
+    f.className='flake';
+    f.textContent=glyphs[i%glyphs.length];
+    f.style.left=Math.random()*100+'vw';
+    f.style.fontSize=(8+Math.random()*16)+'px';
+    f.style.animationDuration=(7+Math.random()*12)+'s';
+    f.style.animationDelay=(-Math.random()*20)+'s';
+    f.style.opacity=.3+Math.random()*.6;
+    box.appendChild(f);
+  }
+})();
+
+/* ============ звук (Web Audio) ============ */
+let AC=null;
+function ac(){ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended')AC.resume(); return AC; }
+function tone(freq,dur=.16,type='sine',vol=.22,when=0){
+  if(!state.sound) return;
+  try{
+    const c=ac(), t=c.currentTime+when;
+    const o=c.createOscillator(), g=c.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol,t+.02);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+dur+.05);
+  }catch(e){}
+}
+const sOpen =()=>{[659,784,988,1319].forEach((f,i)=>tone(f,.22,'triangle',.2,i*.07));};
+const sClose=()=>{tone(392,.14,'square',.14); tone(262,.22,'square',.14,.09);};
+const sUp   =()=>{tone(880,.1,'sine',.2); tone(1320,.14,'sine',.18,.07);};
+const sDown =()=>{tone(330,.12,'sawtooth',.14); tone(220,.18,'sawtooth',.14,.08);};
+const sTick =()=>tone(1200,.05,'square',.08);
+const sEnd  =()=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,.4,'triangle',.22,i*.14));};
+
+/* ============ игровое поле ============ */
+const board=document.getElementById('board');
+TASKS.forEach((t,i)=>{
+  const wrap=document.createElement('div');
+  wrap.className='tile-wrap';
+  const b=document.createElement('button');
+  b.className='tv';
+  b.dataset.i=i;
+  b.dataset.team=t.group;
+  b.innerHTML=`
+    <span class="screen">
+      <img class="task-img" src="${t.image}" alt="">
+    </span>
+    <img class="frame" src="${frameOn(i)}" alt="">
+    <span class="num">${i+1}</span>`;
+  b.onclick=()=>openCard(i);
+  const title=document.createElement('div');
+  title.className='tile-title';
+  title.textContent=t.title;
+  wrap.append(b,title);
+  board.appendChild(wrap);
+});
+
+/* ============ карточка задания ============ */
+const overlay=document.getElementById('overlay'),
+      cardTitle=document.getElementById('cardTitle'),
+      cardImage=document.getElementById('cardImage'),
+      cardFrame=document.getElementById('cardFrame'),
+      ratingLabel=document.getElementById('ratingLabel'),
+      musicPlayer=document.getElementById('musicPlayer'),
+      musicToggle=document.getElementById('musicToggle'),
+      musicName=document.getElementById('musicName'),
+      clock=document.getElementById('clock'),
+      barFill=document.getElementById('barFill');
+let current=-1, timer=null, left=0;
+
+/* карточка не должна залезать под шапку (там кнопки счёта) и не обрезать подвал */
+const headerEl=document.querySelector('header'), cardEl=document.querySelector('.card');
+let _meas=null;
+function fitCap(el, box, basePx, minPx){
+  if(!el||!box) return;
+  const csEl=getComputedStyle(el), csBox=getComputedStyle(box);
+  const boxW=Math.max(12, box.clientWidth
+    -parseFloat(csBox.paddingLeft)-parseFloat(csBox.paddingRight)-4);
+  if(!_meas){
+    _meas=document.createElement('span');
+    _meas.style.cssText='position:absolute;left:-99999px;top:0;white-space:nowrap;visibility:hidden';
+  }
+  box.appendChild(_meas);
+  _meas.style.fontStyle=csEl.fontStyle;
+  _meas.style.fontWeight=csEl.fontWeight;
+  _meas.style.fontSize=basePx+'px';
+  _meas.style.fontFamily=csEl.fontFamily;
+  _meas.style.letterSpacing=csEl.letterSpacing;
+  _meas.style.textTransform=csEl.textTransform;
+  let widest=1;
+  (el.textContent||'').trim().split(/\s+/).forEach(w=>{ _meas.textContent=w;
+    widest=Math.max(widest,_meas.offsetWidth); });
+  box.removeChild(_meas);
+
+  let s=basePx;
+  while(s>minPx && widest*(s/basePx)>boxW) s--;
+  el.style.fontSize=s+'px';
+  let guard=60;
+  while(guard-->0 && s>minPx && box.scrollHeight>box.clientHeight+1){ s--; el.style.fontSize=s+'px'; }
+}
+function fitTiles(){
+  document.querySelectorAll('.tile-title').forEach(title=>{
+    fitCap(title, title.parentElement, parseFloat(getComputedStyle(title).fontSize), 11);
+  });
+}
+function fitCardText(){
+  if(!overlay.classList.contains('on')) return;
+  fitCap(cardTitle, cardEl, parseFloat(getComputedStyle(cardTitle).fontSize), 16);
+}
+function fitOverlay(){
+  const h=headerEl.offsetHeight;
+  overlay.style.paddingTop=(h+14)+'px';
+  const chrome=150;                                  /* подпись, полоса таймера и подвал */
+  const avail=Math.max(200, innerHeight-(h+14)-20-chrome);
+  cardEl.style.width=Math.max(300, Math.min(860, innerWidth*0.94, avail*1.5))+'px';
+  fitCardText();
+}
+if(window.ResizeObserver) new ResizeObserver(fitOverlay).observe(headerEl);
+addEventListener('resize',()=>{ fitOverlay(); fitTiles(); });
+addEventListener('orientationchange',()=>{ fitOverlay(); fitTiles(); });
+fitOverlay(); fitTiles();
+addEventListener('load',()=>{ fitOverlay(); fitTiles(); });
+
+/* выдвижная панель настроек на узких экранах */
+const settingsEl=document.getElementById('settings'), gearBtn=document.getElementById('gearBtn');
+gearBtn.onclick=e=>{ e.stopPropagation(); settingsEl.classList.toggle('on'); };
+document.addEventListener('click',e=>{
+  if(settingsEl.classList.contains('on') && !settingsEl.contains(e.target)) settingsEl.classList.remove('on');
+});
+
+function openCard(i){
+  if(state.used[i]) return;
+  current=i;
+  const task=TASKS[i], judges=task.group==="m"?"девушки":"мужчины";
+  cardTitle.classList.toggle('women-task',task.group==="w");
+  cardImage.src=task.image;
+  cardImage.alt=task.title;
+  cardTitle.textContent=TASKS[i].title;
+  cardFrame.src=frameOn(i);
+  ratingLabel.textContent=`${judges[0].toUpperCase()+judges.slice(1)}, выберите оценку`;
+  playTrack(task);
+  overlay.classList.add('on');
+  fitCardText();
+  sOpen();
+  clearInterval(timer);
+  left=state.limit;
+  if(left>0){
+    renderClock(); barFill.style.width='100%';
+    timer=setInterval(()=>{
+      left--;
+      if(left<=0){ renderClock(); barFill.style.width='0%'; clearInterval(timer); tone(880,.5,'triangle',.25); return; }
+      renderClock();
+      barFill.style.width=(left/state.limit*100)+'%';
+      if(left<=5){ sTick(); clock.classList.add('low'); }
+    },1000);
+  }else{
+    clock.textContent='∞'; clock.classList.remove('low'); barFill.style.width='100%';
+  }
+}
+function renderClock(){
+  clock.textContent='00:'+String(Math.max(left,0)).padStart(2,'0');
+  if(left>5) clock.classList.remove('low');
+}
+function closeCard(){
+  if(current<0) return;
+  clearInterval(timer);
+  stopTrack();
+  state.used[current]=true;
+  const tile=document.querySelector(`.tv[data-i="${current}"]`);
+  tile.classList.add('used');
+  tile.parentElement.classList.add('used');
+  tile.querySelector('.frame').src=frameOff(current);
+  overlay.classList.remove('on');
+  clock.classList.remove('low');
+  current=-1;
+  sClose();
+  if(state.used.every(Boolean)) finish();
+}
+document.getElementById('closeCard').onclick=closeCard;
+overlay.onclick=e=>{ if(e.target===overlay) closeCard(); };
+function playTrack(task){
+  musicPlayer.pause();
+  musicPlayer.src=task.track;
+  musicPlayer.currentTime=0;
+  musicPlayer.loop=true;
+  musicPlayer.volume=.72;
+  musicName.textContent=task.trackTitle;
+  musicToggle.textContent='⏸';
+  const started=musicPlayer.play();
+  if(started&&started.catch) started.catch(()=>{
+    musicToggle.textContent='▶';
+    musicName.textContent=task.trackTitle+' · нажмите ▶';
+  });
+}
+function stopTrack(){
+  musicPlayer.pause();
+  try{musicPlayer.currentTime=0;}catch(e){}
+  musicPlayer.removeAttribute('src');
+  musicPlayer.load();
+  musicToggle.textContent='▶';
+  musicName.textContent='Музыка задания';
+}
+musicToggle.onclick=()=>{
+  if(current<0) return;
+  if(musicPlayer.paused){
+    const started=musicPlayer.play();
+    if(started&&started.catch) started.catch(()=>{});
+    musicToggle.textContent='⏸';
+  }else{
+    musicPlayer.pause();
+    musicToggle.textContent='▶';
+  }
+};
+function rateTask(points){
+  if(current<0) return;
+  const performers=TASKS[current].group;
+  addScore(performers,points);
+  closeCard();
+}
+document.querySelectorAll('.rating').forEach(btn=>{
+  btn.onclick=()=>rateTask(+btn.dataset.points);
+});
+
+/* ============ счёт ============ */
+const scoreEls={m:document.getElementById('scoreM'), w:document.getElementById('scoreW')};
+function addScore(team,points){
+  state.score[team]=Math.max(0, state.score[team]+points);
+  scoreEls[team].textContent=state.score[team];
+  scoreEls[team].animate([{transform:'scale(1.4)',color:'#fff'},{transform:'scale(1)'}],{duration:320,easing:'ease-out'});
+  sUp();
+}
+
+/* ============ настройки ============ */
+document.getElementById('timeSel').onchange=e=>state.limit=+e.target.value;
+const soundBtn=document.getElementById('soundBtn');
+soundBtn.onclick=()=>{ state.sound=!state.sound; soundBtn.textContent='🔊 звук: '+(state.sound?'вкл':'выкл'); if(state.sound) tone(880,.12); };
+document.getElementById('fsBtn').onclick=toggleFS;
+function toggleFS(){
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+/* ============ правила ============ */
+const rules=document.getElementById('rules');
+document.getElementById('rulesOpen').onclick=()=>rules.classList.add('on');
+document.getElementById('rulesClose').onclick=()=>rules.classList.remove('on');
+rules.onclick=e=>{ if(e.target===rules) rules.classList.remove('on'); };
+
+/* ============ финал ============ */
+const final=document.getElementById('final');
+function finish(){
+  clearInterval(timer); overlay.classList.remove('on'); current=-1;
+  stopTrack();
+  const {m,w}=state.score;
+  document.getElementById('fm').textContent=m;
+  document.getElementById('fw').textContent=w;
+  document.getElementById('winText').textContent =
+    m>w ? '🏆 Победа — мужчины!' : w>m ? '🏆 Победа — девушки!' : '🤝 Ничья! Браво обеим командам!';
+  final.dataset.winner=m>w?'men':w>m?'women':'draw';
+  final.classList.add('on');
+  sEnd(); confettiBurst();
+}
+document.getElementById('finishBtn').onclick=finish;
+document.getElementById('again').onclick=()=>{
+  final.classList.remove('on');
+  state.score={m:0,w:0}; state.used=new Array(10).fill(false);
+  scoreEls.m.textContent='0'; scoreEls.w.textContent='0';
+  document.querySelectorAll('.tv').forEach(t=>{
+    const i=+t.dataset.i;
+    t.classList.remove('used');
+    t.parentElement.classList.remove('used');
+    t.querySelector('.frame').src=frameOn(i);
+  });
+};
+
+/* ============ конфетти ============ */
+const cv=document.getElementById('confetti'), ctx=cv.getContext('2d');
+let parts=[], raf=null;
+function resize(){ cv.width=innerWidth; cv.height=innerHeight; }
+addEventListener('resize',resize); resize();
+function confettiBurst(){
+  const colors=['#f5c451','#ef5350','#4caf7d','#ffffff','#ff8a65'];
+  parts=[];
+  for(let i=0;i<220;i++){
+    parts.push({x:Math.random()*cv.width, y:-20-Math.random()*cv.height*.5,
+      vx:(Math.random()-.5)*3, vy:2+Math.random()*4, s:6+Math.random()*8,
+      c:colors[i%colors.length], r:Math.random()*Math.PI, vr:(Math.random()-.5)*.3});
+  }
+  cancelAnimationFrame(raf); loop();
+}
+function loop(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  parts.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.r+=p.vr;
+    ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r);
+    ctx.fillStyle=p.c; ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); ctx.restore(); });
+  parts=parts.filter(p=>p.y<cv.height+30);
+  if(parts.length) raf=requestAnimationFrame(loop); else ctx.clearRect(0,0,cv.width,cv.height);
+}
+
+/* ============ клавиатура ============ */
+addEventListener('keydown',e=>{
+  if(!intro.classList.contains('hidden')){
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();startGame();}
+    return;
+  }
+  if(rules.classList.contains('on')){ if(e.key==='Escape') rules.classList.remove('on'); return; }
+  if(final.classList.contains('on')) return;
+  if(e.key==='Escape'){ if(overlay.classList.contains('on')) closeCard(); return; }
+  if(/^[0-9]$/.test(e.key)){
+    if(overlay.classList.contains('on')){
+      const points={2:2,4:4,6:6,8:8,0:10}[e.key];
+      if(points) rateTask(points);
+      return;
+    }
+    const idx = e.key==='0' ? 9 : +e.key-1;
+    openCard(idx);
+    return;
+  }
+  if(e.key.toLowerCase()==='f'){ toggleFS(); }
+  if(e.key===' ' && overlay.classList.contains('on')){ e.preventDefault(); closeCard(); }
+});
+</script>
+</body>
+</html>
